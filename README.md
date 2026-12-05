@@ -72,16 +72,16 @@ pytest -q               # 9 smoke tests, no GPU/key/internet needed
 ### Day 3: evaluation + deployment
 7. `python eval_agent.py` writes `eval_results.json` and prints mean faithfulness and relevancy.
 8. `uvicorn api:app --reload` and open http://localhost:8000/docs.
-9. Deploy on AWS (free tier):
+9. Deploy on AWS EC2 (Ubuntu 24.04, **t3.medium**: 4 GB RAM, since torch + Qwen need ~2.5 GB and a micro instance runs
+   out of memory; ~$0.04/h, so stop it after the demo). Security group: port 22 and 8000 from your IP; 30 GB disk.
    ```bash
-   # local: put the review DB in S3
-   aws s3 mb s3://drugdesk-<yourname> && aws s3 cp reviews.db s3://drugdesk-<yourname>/
-   # EC2: Ubuntu, t3.medium (4 GB RAM; torch + Qwen need ~2.5 GB, so t2/t3.micro free tier will OOM;
-   #      t3.medium is ~$0.04/h, so stop it right after the demo), 30 GB disk, security group open on port 8000, IAM role with S3 read
-   sudo apt update && sudo apt install -y docker.io git awscli
-   git clone https://github.com/Dhananjayadikane1/drugdesk-agent && cd drugdesk-agent
-   aws s3 cp s3://drugdesk-<yourname>/reviews.db .   # then copy router-lora/ over with scp
-   sudo docker build -t drugdesk . && sudo docker run -d -p 8000:8000 --env-file .env drugdesk
+   # on the EC2 instance
+   sudo apt update && sudo apt install -y docker.io git
+   git clone https://github.com/Dhananjayadikane1/drugdesk-agent && cd drugdesk-agent   # includes router-lora/
+   # from your PC: copy the two files git doesn't carry
+   scp -i drugdesk.pem reviews.db .env ubuntu@<ec2-public-ip>:~/drugdesk-agent/
+   # back on EC2
+   sudo docker build -t drugdesk . && sudo docker run -d --restart unless-stopped -p 8000:8000 --env-file .env --name drugdesk drugdesk
    ```
    Test `http://<ec2-public-ip>:8000/docs`, take a screenshot for the README, then **stop the instance** to avoid charges.
 
