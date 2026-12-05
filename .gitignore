@@ -1,0 +1,10 @@
+.env
+__pycache__/
+data/
+reviews.db
+eval_results.json
+.venv/
+eval_run.log
+*.zip
+.deepeval/
+.pytest_cache/

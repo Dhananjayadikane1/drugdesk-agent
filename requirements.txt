@@ -1,0 +1,18 @@
+# agent + API
+langgraph>=1.2
+mcp>=2.3
+openai>=2.0
+python-dotenv>=1.0
+fastapi>=0.115
+uvicorn>=0.30
+pandas>=2.2
+# router model (CPU is fine for inference)
+torch>=2.4
+transformers>=5.0
+peft>=0.17
+accelerate>=1.10
+# training (Colab) + evaluation
+trl>=1.0
+datasets>=3.0
+deepeval>=4.0
+pytest>=8.0

@@ -1,0 +1,23 @@
+"""FastAPI service. Run: uvicorn api:app --host 0.0.0.0 --port 8000  ->  docs at /docs"""
+from fastapi import FastAPI
+from pydantic import BaseModel, Field
+
+from agent import run
+
+app = FastAPI(title="DrugDesk", description="Medicine Q&A agent grounded in openFDA labels and patient reviews")
+
+
+class Ask(BaseModel):
+    question: str = Field(min_length=3, max_length=500, examples=["Can I take ibuprofen with warfarin?"])
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.post("/ask")
+def ask(body: Ask):  # sync def: FastAPI runs it in a thread, so the agent's asyncio.run is safe
+    res = run(body.question)
+    res.pop("context", None)
+    return res

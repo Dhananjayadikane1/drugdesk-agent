@@ -1,0 +1,40 @@
+{"question": "What is the usual adult dose of ibuprofen?", "intent": "dosage"}
+{"question": "How much metformin can I take per day?", "intent": "dosage"}
+{"question": "What is the starting dose of sertraline?", "intent": "dosage"}
+{"question": "How often should I take amoxicillin?", "intent": "dosage"}
+{"question": "What is the maximum dose of acetaminophen in a day?", "intent": "dosage"}
+{"question": "How should levothyroxine be taken?", "intent": "dosage"}
+{"question": "What dose of gabapentin is used for nerve pain?", "intent": "dosage"}
+{"question": "How do I take prednisone?", "intent": "dosage"}
+{"question": "What are the side effects of metformin?", "intent": "side_effects"}
+{"question": "Does sertraline cause weight gain?", "intent": "side_effects"}
+{"question": "What are the common side effects of atorvastatin?", "intent": "side_effects"}
+{"question": "Can lisinopril cause a cough?", "intent": "side_effects"}
+{"question": "What adverse reactions are reported for bupropion?", "intent": "side_effects"}
+{"question": "Does gabapentin cause dizziness?", "intent": "side_effects"}
+{"question": "What are the serious side effects of isotretinoin?", "intent": "side_effects"}
+{"question": "Can amlodipine cause swelling in the ankles?", "intent": "side_effects"}
+{"question": "Can I take ibuprofen with warfarin?", "intent": "interactions"}
+{"question": "Is it safe to take sertraline and tramadol together?", "intent": "interactions"}
+{"question": "Does omeprazole interact with clopidogrel?", "intent": "interactions"}
+{"question": "Can I combine fluoxetine with trazodone?", "intent": "interactions"}
+{"question": "Is metformin safe with furosemide?", "intent": "interactions"}
+{"question": "Does fluconazole interact with warfarin?", "intent": "interactions"}
+{"question": "Can I take naproxen with lisinopril?", "intent": "interactions"}
+{"question": "Any interaction between alprazolam and oxycodone?", "intent": "interactions"}
+{"question": "What do patients say about phentermine?", "intent": "reviews"}
+{"question": "How do people rate escitalopram?", "intent": "reviews"}
+{"question": "What are user experiences with varenicline?", "intent": "reviews"}
+{"question": "Do patients like bupropion?", "intent": "reviews"}
+{"question": "What is the average rating of liraglutide?", "intent": "reviews"}
+{"question": "How satisfied are patients with topiramate?", "intent": "reviews"}
+{"question": "What do reviews say about duloxetine?", "intent": "reviews"}
+{"question": "Would people recommend zolpidem?", "intent": "reviews"}
+{"question": "What is metformin used for?", "intent": "general"}
+{"question": "What does montelukast treat?", "intent": "general"}
+{"question": "Why is spironolactone prescribed?", "intent": "general"}
+{"question": "What is valacyclovir used for?", "intent": "general"}
+{"question": "What conditions is quetiapine approved for?", "intent": "general"}
+{"question": "What is doxycycline prescribed for?", "intent": "general"}
+{"question": "What does losartan treat?", "intent": "general"}
+{"question": "What is nitrofurantoin used for?", "intent": "general"}
