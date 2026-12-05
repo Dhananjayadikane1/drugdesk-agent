@@ -39,7 +39,7 @@ LoRA r=16 on all linear layers, 2 epochs over 3,000 examples: 8.5 min on a free 
 ## Setup
 
 ```bash
-git clone https://github.com/ShivaRajput01/drugdesk-agent && cd drugdesk-agent
+git clone https://github.com/Dhananjayadikane1/drugdesk-agent && cd drugdesk-agent
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env    # add a free Groq key from console.groq.com (loaded automatically)
@@ -79,7 +79,7 @@ pytest -q               # 9 smoke tests, no GPU/key/internet needed
    # EC2: Ubuntu, t3.medium (4 GB RAM; torch + Qwen need ~2.5 GB, so t2/t3.micro free tier will OOM;
    #      t3.medium is ~$0.04/h, so stop it right after the demo), 30 GB disk, security group open on port 8000, IAM role with S3 read
    sudo apt update && sudo apt install -y docker.io git awscli
-   git clone https://github.com/ShivaRajput01/drugdesk-agent && cd drugdesk-agent
+   git clone https://github.com/Dhananjayadikane1/drugdesk-agent && cd drugdesk-agent
    aws s3 cp s3://drugdesk-<yourname>/reviews.db .   # then copy router-lora/ over with scp
    sudo docker build -t drugdesk . && sudo docker run -d -p 8000:8000 --env-file .env drugdesk
    ```
