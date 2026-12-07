@@ -3,3 +3,10 @@ __pycache__/
 .env
 *.ipynb
 .venv/
+history.db
+reviews.db
+*.pem
+*.key
+*.zip
+eval_run.log
+.pytest_cache/

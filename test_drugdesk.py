@@ -3,9 +3,16 @@ import sqlite3
 import subprocess
 import sys
 
+import pytest
+
 import agent
 import mcp_server
 import router
+
+
+@pytest.fixture(autouse=True)
+def _temp_history(tmp_path, monkeypatch):
+    monkeypatch.setenv("HISTORY_DB", str(tmp_path / "history.db"))  # never touch the real chat history
 
 
 def test_dataset_has_no_drug_leakage():
@@ -113,7 +120,7 @@ def test_stream_emits_one_event_per_node(monkeypatch):
     lines = TestClient(api.app).post("/ask/stream", json={"question": "Can I take a with b?"}).text.strip().splitlines()
     events = [json.loads(l) for l in lines]
     assert [e.get("node") for e in events[:-1]] == ["route", "fetch", "answer", "check", "answer", "check"]
-    assert events[-1] == {"done": True}
+    assert events[-1]["done"] is True and events[-1]["id"] >= 1
     assert all(e["ms"] >= 0 for e in events[:-1])
 
 
@@ -126,6 +133,8 @@ def test_stream_reports_errors_instead_of_hanging(monkeypatch):
     monkeypatch.setattr(router, "classify", boom)
     last = json.loads(TestClient(api.app).post("/ask/stream", json={"question": "anything?"}).text.strip().splitlines()[-1])
     assert "router down" in last["error"]
+    import history
+    assert history.get(last["id"])["status"] == "error"   # failures are logged too
 
 
 def test_ask_returns_trace_without_context(monkeypatch):
@@ -151,6 +160,46 @@ def test_validator_survives_groq_json_mode_rejection(monkeypatch):
             raise openai.BadRequestError("Failed to validate JSON", response=httpx.Response(400, request=httpx.Request("POST", "http://x")), body=None)
         return 'Verdict: {"supported": true, "reason": "fine"}'
     monkeypatch.setattr(agent.llm, "chat", chat)
-    assert agent.check({"context": "c", "answer": "a"}) == {"supported": True, "feedback": "fine"}
+    v = agent.check({"context": "c", "answer": "a"})
+    assert (v["supported"], v["feedback"]) == (True, "fine")
     monkeypatch.setattr(agent.llm, "chat", lambda p, **kw: "no json at all")
     assert agent.check({"context": "c", "answer": "a"})["supported"] is False   # fail closed, never crash
+
+
+def test_history_logs_and_cost_are_recorded(monkeypatch):
+    from fastapi.testclient import TestClient
+    import api, llm
+    monkeypatch.setattr(router, "classify", lambda q, adapter=None: {"intent": "dosage", "drugs": ["a"]})
+    monkeypatch.setattr(agent, "call_tools", lambda c: ["[openFDA label: a, section: dosage_and_administration]\n1 tablet"])
+    def chat(p, usage=None, **kw):  # behaves like llm.chat: reports token usage for each call
+        usage.append({"model": "openai/gpt-oss-20b", "prompt_tokens": 1000, "completion_tokens": 100,
+                      "cost_usd": llm.cost_usd("openai/gpt-oss-20b", 1000, 100)})
+        return '{"supported": true, "reason": "ok"}' if kw.get("json_mode") else "Take 1 tablet."
+    monkeypatch.setattr(agent.llm, "chat", chat)
+    c = TestClient(api.app)
+    r = c.post("/ask", json={"question": "What is the dose of a?"}).json()
+    assert r["prompt_tokens"] == 2000 and r["completion_tokens"] == 200          # answer + validator calls
+    assert abs(r["cost_usd"] - 2 * llm.cost_usd("openai/gpt-oss-20b", 1000, 100)) < 1e-12
+    h = c.get("/api/history").json()
+    assert h["total"] == 1 and h["items"][0]["question"] == "What is the dose of a?"
+    chat_full = c.get(f"/api/history/{r['id']}").json()
+    assert [u["step"] for u in chat_full["usage"]] == ["answer", "validator"] and "1 tablet" in chat_full["sources"]
+    nodes = [l["node"] for l in c.get("/api/logs").json()]
+    assert nodes == ["check", "answer", "fetch", "route", "question"]             # newest step first
+    st = c.get("/api/stats").json()
+    assert st["chats"] == 1 and st["validated_rate"] == 1 and st["by_intent"][0]["intent"] == "dosage"
+    assert c.get("/api/history?q=dose").json()["total"] == 1 and c.get("/api/history?q=zzz").json()["total"] == 0
+    assert c.delete(f"/api/history/{r['id']}").status_code == 200 and c.get("/api/history").json()["total"] == 0
+
+
+def test_cost_uses_list_prices():
+    import llm
+    assert llm.cost_usd("openai/gpt-oss-20b", 1_000_000, 0) == llm.PRICES["openai/gpt-oss-20b"][0]
+    assert llm.cost_usd("unknown-model", 5000, 5000) == 0.0
+
+
+def test_info_lists_share_links():
+    from fastapi.testclient import TestClient
+    import api
+    info = TestClient(api.app).get("/api/info").json()
+    assert "share_urls" in info and "openai/gpt-oss-20b" in info["prices"]

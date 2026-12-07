@@ -12,11 +12,12 @@ Usage: python agent.py "Can I take ibuprofen with warfarin?"
 """
 import asyncio
 import json
+import operator
 import os
 import sys
 import time
 from pathlib import Path
-from typing import TypedDict
+from typing import Annotated, TypedDict
 
 import openai
 from langgraph.graph import END, StateGraph
@@ -37,6 +38,7 @@ class State(TypedDict, total=False):
     feedback: str
     attempts: int
     supported: bool
+    usage: Annotated[list, operator.add]  # one entry per LLM call: model, tokens, list-price cost
 
 
 # ---------- MCP client ----------
@@ -84,27 +86,29 @@ def answer(state: State) -> State:
               "'This is general information, not medical advice.'")
     if state.get("feedback"):
         prompt += f"\n\nA reviewer rejected your previous draft because: {state['feedback']}. Fix that."
-    return {"answer": llm.chat(prompt, system="You are a pharmacist assistant who never guesses."),
-            "attempts": state.get("attempts", 0) + 1}
+    calls = []
+    text = llm.chat(prompt, system="You are a pharmacist assistant who never guesses.", usage=calls)
+    return {"answer": text, "attempts": state.get("attempts", 0) + 1, "usage": [{**c, "step": "answer"} for c in calls]}
 
 
 def check(state: State) -> State:
     prompt = (f"Sources:\n{state['context']}\n\nAnswer:\n{state['answer']}\n\n"
               'Is every factual claim in the answer supported by the sources? '
               'Reply as JSON: {"supported": true/false, "reason": "..."}')
-    verdict = None
+    verdict, calls = None, []
     # Groq's JSON mode rejects some model outputs with "400 Failed to validate JSON" (seen in the UI test).
     # Fall back to a plain call and pull the JSON object out of the text; fail closed if that fails too.
     for json_mode in (True, False):
         try:
-            text = llm.chat(prompt, json_mode=json_mode)
+            text = llm.chat(prompt, json_mode=json_mode, usage=calls)
             verdict = json.loads(text[text.index("{"): text.rindex("}") + 1])
             break
         except (ValueError, openai.BadRequestError):
             continue
+    usage = [{**c, "step": "validator"} for c in calls]
     if not isinstance(verdict, dict):
-        return {"supported": False, "feedback": "The validator could not produce a verdict."}
-    return {"supported": bool(verdict.get("supported")), "feedback": verdict.get("reason", "")}
+        return {"supported": False, "feedback": "The validator could not produce a verdict.", "usage": usage}
+    return {"supported": bool(verdict.get("supported")), "feedback": verdict.get("reason", ""), "usage": usage}
 
 
 def no_drug(state: State) -> State:
@@ -133,14 +137,16 @@ def stream(question: str):
 
 
 def run(question: str) -> dict:
-    state, trace = {"question": question}, []
+    state, trace, usage = {"question": question}, [], []
     for ev in stream(question):
-        state.update(ev["update"])
+        update = dict(ev["update"])
+        usage += update.pop("usage", [])  # each node reports only its own LLM calls: accumulate, don't overwrite
+        state.update(update)
         trace.append({"node": ev["node"], "ms": ev["ms"]})
     out = {k: state.get(k) for k in ["answer", "intent", "drugs", "supported", "attempts", "context"]}
-    return {**out, "trace": trace}
+    return {**out, "usage": usage, "trace": trace}
 
 
 if __name__ == "__main__":
     res = run(" ".join(sys.argv[1:]) or "What are the side effects of metformin?")
-    print(json.dumps({k: v for k, v in res.items() if k not in ("context", "trace")}, indent=2))
+    print(json.dumps({k: v for k, v in res.items() if k not in ("context", "trace", "usage")}, indent=2))

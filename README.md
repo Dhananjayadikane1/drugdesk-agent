@@ -7,7 +7,18 @@ experience** using live **openFDA drug labels** and **200k+ Drugs.com patient re
 
 Run it locally: **double-click `DrugDesk.bat`** (Windows desktop app window) or `python desktop.py`;
 `python api.py` opens the same UI in your browser at http://localhost:8000. Each LangGraph node lights up live
-(router → MCP tools → answer → validator), with the exact sources shown under the answer.
+(router → MCP tools → answer → validator), with the exact sources, step log and token cost under the answer.
+
+**Show it to others on the same Wi-Fi:** double-click **`Share DrugDesk.bat`** (or `python api.py --lan`). It prints
+a link like `http://192.168.x.x:8000` that opens on any phone or laptop on that network (allow Python on *private*
+networks if Windows Firewall asks).
+
+The app menu has: **Chat** · **History** (search, reopen, delete past chats; stored in `history.db`) ·
+**Activity log** (every pipeline step, filterable, auto-refreshing) · **Usage & cost** (total and per-prompt cost,
+tokens, cost-per-prompt chart, by question type and model) · **System status** (live checks + share links) ·
+**About the build** · **Settings** (theme, sources, clear history).
+
+![Usage & cost page: per-prompt cost chart, tokens, by question type and model](docs/ui-usage.png)
 
 ```
 question ─► Router (Qwen2.5-0.5B + LoRA) ─► {"intent", "drugs"}
@@ -26,7 +37,8 @@ question ─► Router (Qwen2.5-0.5B + LoRA) ─► {"intent", "drugs"}
 | `mcp_server.py` | MCP: two tools on an MCP server, usable by the agent or any MCP client |
 | `agent.py` | LangGraph: StateGraph, conditional edges, bounded self-correction loop |
 | `eval_agent.py`, `golden.jsonl` | Evaluation: DeepEval faithfulness + answer relevancy, LLM-as-a-judge |
-| `api.py`, `Dockerfile`, `deploy/hf-space/` | Deployment: FastAPI + Docker on Hugging Face Spaces (any Docker host works) |
+| `api.py`, `history.py`, `static/index.html` | App: FastAPI streaming API, SQLite chat history, logs and per-prompt cost tracking, single-file web UI |
+| `Dockerfile`, `deploy/hf-space/` | Deployment: Docker on Hugging Face Spaces or AWS EC2 (any Docker host works) |
 
 ## Results
 

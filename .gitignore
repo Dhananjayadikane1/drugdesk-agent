@@ -10,3 +10,4 @@ eval_run.log
 .pytest_cache/
 *.pem
 *.key
+history.db
