@@ -57,13 +57,17 @@ LoRA r=16 on all linear layers, 2 epochs over 3,000 examples: 8.5 min on a free 
 
 ## Setup
 
+Full step-by-step guide (setup, run, share, pause, restart, Docker, AWS): **[RUNNING.md](RUNNING.md)**.
+
 ```bash
 git clone https://github.com/Dhananjayadikane1/drugdesk-agent && cd drugdesk-agent
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env    # add a free Groq key from console.groq.com (loaded automatically)
-pytest -q               # 16 tests, no GPU/key/internet needed
-python api.py           # demo UI at http://localhost:8000 (API docs at /docs)
+curl -L -o drugs.zip https://archive.ics.uci.edu/ml/machine-learning-databases/00462/drugsCom_raw.zip
+mkdir data && tar -xf drugs.zip -C data && python load_reviews.py data   # -> reviews.db (215k reviews)
+pytest -q               # no GPU/key/internet needed
+python api.py           # app at http://localhost:8000 (add --lan to share on your Wi-Fi; API docs at /docs)
 ```
 
 ## The 3-day build plan
