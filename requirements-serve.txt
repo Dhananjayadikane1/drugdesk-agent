@@ -1,0 +1,12 @@
+# Runtime-only deps for the API container (torch is installed separately, CPU build).
+# Training/eval extras (trl, datasets, deepeval, pytest) live in requirements.txt.
+langgraph>=1.2
+mcp>=2.3
+openai>=2.0
+python-dotenv>=1.0
+fastapi>=0.115
+uvicorn>=0.30
+pandas>=2.2
+transformers>=5.0
+peft>=0.17
+accelerate>=1.10

@@ -19,7 +19,7 @@ def load(adapter: str | None = None):
     # bf16 only on GPUs that support it; fp32 on T4 and CPU (CPU bf16 is slower, T4 has none)
     bf16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported(including_emulation=False)
     tok = AutoTokenizer.from_pretrained(BASE)
-    model = AutoModelForCausalLM.from_pretrained(BASE, device_map="auto", dtype=torch.bfloat16 if bf16 else torch.float32)
+    model = AutoModelForCausalLM.from_pretrained(BASE, device_map="cuda" if torch.cuda.is_available() else "cpu", dtype=torch.bfloat16 if bf16 else torch.float32)
     if adapter:
         from peft import PeftModel
         model = PeftModel.from_pretrained(model, adapter).merge_and_unload()

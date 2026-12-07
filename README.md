@@ -20,7 +20,7 @@ question ─► Router (Qwen2.5-0.5B + LoRA) ─► {"intent", "drugs"}
 | `mcp_server.py` | MCP: two tools on an MCP server, usable by the agent or any MCP client |
 | `agent.py` | LangGraph: StateGraph, conditional edges, bounded self-correction loop |
 | `eval_agent.py`, `golden.jsonl` | Evaluation: DeepEval faithfulness + answer relevancy, LLM-as-a-judge |
-| `api.py`, `Dockerfile` | Deployment: FastAPI + Docker on AWS EC2 |
+| `api.py`, `Dockerfile`, `deploy/hf-space/` | Deployment: FastAPI + Docker on Hugging Face Spaces (any Docker host works) |
 
 ## Results
 
@@ -33,8 +33,9 @@ LoRA r=16 on all linear layers, 2 epochs over 3,000 examples: 8.5 min on a free 
 
 | Agent (40-question golden set, judge: gpt-oss-120b) | Score |
 |---|---|
-| Faithfulness | __ |
-| Answer relevancy | __ |
+| Faithfulness | **0.977** |
+| Answer relevancy | **0.853** |
+| Router intent accuracy (hand-written questions, no templates) | **100 %** |
 
 ## Setup
 
@@ -72,18 +73,12 @@ pytest -q               # 9 smoke tests, no GPU/key/internet needed
 ### Day 3: evaluation + deployment
 7. `python eval_agent.py` writes `eval_results.json` and prints mean faithfulness and relevancy.
 8. `uvicorn api:app --reload` and open http://localhost:8000/docs.
-9. Deploy on AWS EC2 (Ubuntu 24.04, **t3.medium**: 4 GB RAM, since torch + Qwen need ~2.5 GB and a micro instance runs
-   out of memory; ~$0.04/h, so stop it after the demo). Security group: port 22 and 8000 from your IP; 30 GB disk.
-   ```bash
-   # on the EC2 instance
-   sudo apt update && sudo apt install -y docker.io git
-   git clone https://github.com/Dhananjayadikane1/drugdesk-agent && cd drugdesk-agent   # includes router-lora/
-   # from your PC: copy the two files git doesn't carry
-   scp -i drugdesk.pem reviews.db .env ubuntu@<ec2-public-ip>:~/drugdesk-agent/
-   # back on EC2
-   sudo docker build -t drugdesk . && sudo docker run -d --restart unless-stopped -p 8000:8000 --env-file .env --name drugdesk drugdesk
-   ```
-   Test `http://<ec2-public-ip>:8000/docs`, take a screenshot for the README, then **stop the instance** to avoid charges.
+9. Deploy on **Hugging Face Spaces** (free, 16 GB RAM, no card): create a Space with SDK **Docker → Blank**,
+   upload the two files in `deploy/hf-space/` (`Dockerfile`, `README.md`), and add a **secret** `LLM_API_KEY`
+   (your Groq key) in the Space settings. The Space clones this repo, builds `reviews.db` and downloads Qwen during
+   the build (~10-15 min), then serves the API; `/` redirects to the interactive docs.
+   Any other Docker host works too (EC2, a VPS, your laptop):
+   `docker build -t drugdesk . && docker run -p 8000:8000 --env-file .env drugdesk`.
 
 ## Design decisions (and why)
 
