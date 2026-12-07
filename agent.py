@@ -14,9 +14,11 @@ import asyncio
 import json
 import os
 import sys
+import time
 from pathlib import Path
 from typing import TypedDict
 
+import openai
 from langgraph.graph import END, StateGraph
 
 import llm
@@ -56,7 +58,11 @@ def call_tools(calls: list[tuple[str, dict]]) -> list[str]:
 # ---------- nodes ----------
 def route(state: State) -> State:
     adapter = ADAPTER if Path(ADAPTER).exists() else None  # zero-shot fallback if no adapter yet
-    return router.classify(state["question"], adapter)
+    out = router.classify(state["question"], adapter)
+    # A drug must actually be mentioned: the small router sometimes invents one ("headache" -> "painkiller"),
+    # which would send the agent to look up a non-existent label instead of asking which medicine.
+    q = state["question"].lower()
+    return {**out, "drugs": [d for d in out["drugs"] if d and d in q]}
 
 
 def fetch(state: State) -> State:
@@ -83,10 +89,21 @@ def answer(state: State) -> State:
 
 
 def check(state: State) -> State:
-    verdict = json.loads(llm.chat(
-        f"Sources:\n{state['context']}\n\nAnswer:\n{state['answer']}\n\n"
-        'Is every factual claim in the answer supported by the sources? '
-        'Reply as JSON: {"supported": true/false, "reason": "..."}', json_mode=True))
+    prompt = (f"Sources:\n{state['context']}\n\nAnswer:\n{state['answer']}\n\n"
+              'Is every factual claim in the answer supported by the sources? '
+              'Reply as JSON: {"supported": true/false, "reason": "..."}')
+    verdict = None
+    # Groq's JSON mode rejects some model outputs with "400 Failed to validate JSON" (seen in the UI test).
+    # Fall back to a plain call and pull the JSON object out of the text; fail closed if that fails too.
+    for json_mode in (True, False):
+        try:
+            text = llm.chat(prompt, json_mode=json_mode)
+            verdict = json.loads(text[text.index("{"): text.rindex("}") + 1])
+            break
+        except (ValueError, openai.BadRequestError):
+            continue
+    if not isinstance(verdict, dict):
+        return {"supported": False, "feedback": "The validator could not produce a verdict."}
     return {"supported": bool(verdict.get("supported")), "feedback": verdict.get("reason", "")}
 
 
@@ -107,11 +124,23 @@ g.add_conditional_edges("check", lambda s: END if s["supported"] or s["attempts"
 graph = g.compile()
 
 
+def stream(question: str):
+    """Yield one event per graph node as it finishes: {"node", "ms" (since start), "update"}. Used by the UI."""
+    t0 = time.perf_counter()
+    for chunk in graph.stream({"question": question}, stream_mode="updates"):
+        for node, update in chunk.items():
+            yield {"node": node, "ms": round((time.perf_counter() - t0) * 1000), "update": update or {}}
+
+
 def run(question: str) -> dict:
-    out = graph.invoke({"question": question})
-    return {k: out.get(k) for k in ["answer", "intent", "drugs", "supported", "attempts", "context"]}
+    state, trace = {"question": question}, []
+    for ev in stream(question):
+        state.update(ev["update"])
+        trace.append({"node": ev["node"], "ms": ev["ms"]})
+    out = {k: state.get(k) for k in ["answer", "intent", "drugs", "supported", "attempts", "context"]}
+    return {**out, "trace": trace}
 
 
 if __name__ == "__main__":
     res = run(" ".join(sys.argv[1:]) or "What are the side effects of metformin?")
-    print(json.dumps({k: v for k, v in res.items() if k != "context"}, indent=2))
+    print(json.dumps({k: v for k, v in res.items() if k not in ("context", "trace")}, indent=2))

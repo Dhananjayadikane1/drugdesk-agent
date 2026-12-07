@@ -8,3 +8,5 @@ eval_run.log
 *.zip
 .deepeval/
 .pytest_cache/
+*.pem
+*.key

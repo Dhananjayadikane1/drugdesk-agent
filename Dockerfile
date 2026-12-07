@@ -7,6 +7,7 @@ RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/wh
 COPY requirements-serve.txt .
 RUN pip install --no-cache-dir -r requirements-serve.txt
 COPY *.py ./
+COPY static/ static/
 COPY router-lora/ router-lora/
 # Build the patient-review DB inside the image (no 119 MB file to copy around)
 ADD https://archive.ics.uci.edu/ml/machine-learning-databases/00462/drugsCom_raw.zip /tmp/drugs.zip

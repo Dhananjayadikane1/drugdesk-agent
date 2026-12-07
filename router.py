@@ -4,16 +4,25 @@ Same code serves the zero-shot baseline (adapter=None) and the LoRA fine-tuned m
 so the comparison in eval_router.py is apples to apples.
 """
 import json
+import threading
 from functools import cache
 
 from make_dataset import INTENTS, SYSTEM
 
 BASE = "Qwen/Qwen2.5-0.5B-Instruct"
 FALLBACK = {"intent": "general", "drugs": []}
+_LOCK = threading.Lock()
+
+
+def load(adapter: str | None = None):
+    # the API warms the model in a background thread; the lock stops a concurrent request
+    # from loading a second ~2 GB copy while the first load is still running
+    with _LOCK:
+        return _load(adapter)
 
 
 @cache
-def load(adapter: str | None = None):
+def _load(adapter: str | None = None):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
     # bf16 only on GPUs that support it; fp32 on T4 and CPU (CPU bf16 is slower, T4 has none)

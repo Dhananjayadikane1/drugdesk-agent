@@ -3,6 +3,11 @@
 A medicine Q&A agent that answers questions about **dosage, side effects, interactions, uses and patient
 experience** using live **openFDA drug labels** and **200k+ Drugs.com patient reviews**, not the LLM's memory.
 
+![DrugDesk UI: live LangGraph pipeline, grounded answer and the sources it used](docs/ui-demo.png)
+
+Run it locally: `python api.py` opens the demo UI at http://localhost:8000. Each LangGraph node lights up live
+(router → MCP tools → answer → validator), with the exact sources shown under the answer.
+
 ```
 question ─► Router (Qwen2.5-0.5B + LoRA) ─► {"intent", "drugs"}
                                               │
@@ -44,7 +49,8 @@ git clone https://github.com/Dhananjayadikane1/drugdesk-agent && cd drugdesk-age
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env    # add a free Groq key from console.groq.com (loaded automatically)
-pytest -q               # 9 smoke tests, no GPU/key/internet needed
+pytest -q               # 16 tests, no GPU/key/internet needed
+python api.py           # demo UI at http://localhost:8000 (API docs at /docs)
 ```
 
 ## The 3-day build plan
@@ -72,7 +78,8 @@ pytest -q               # 9 smoke tests, no GPU/key/internet needed
 
 ### Day 3: evaluation + deployment
 7. `python eval_agent.py` writes `eval_results.json` and prints mean faithfulness and relevancy.
-8. `uvicorn api:app --reload` and open http://localhost:8000/docs.
+8. `python api.py` opens the demo UI (http://localhost:8000; API docs at /docs). Optional browser test:
+   `pip install playwright`, start `uvicorn api:app --port 8077`, then `python e2e_ui.py .`
 9. Deploy on **Hugging Face Spaces** (free, 16 GB RAM, no card): create a Space with SDK **Docker → Blank**,
    upload the two files in `deploy/hf-space/` (`Dockerfile`, `README.md`), and add a **secret** `LLM_API_KEY`
    (your Groq key) in the Space settings. The Space clones this repo, builds `reviews.db` and downloads Qwen during
@@ -103,3 +110,4 @@ pytest -q               # 9 smoke tests, no GPU/key/internet needed
 - Answers are general information, not medical advice.
 - The router only knows five intents; mixed questions ("dose and side effects?") get one.
 - The MCP server is spawned per request (~0.5 s); a long-lived session would cut latency.
+- Answers take ~6-20 s on CPU (router ~2 s, openFDA ~1-8 s, two LLM calls); the router is pre-loaded at start-up.

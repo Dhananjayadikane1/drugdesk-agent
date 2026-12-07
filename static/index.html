@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DrugDesk</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='11' width='26' height='10' rx='5' fill='%230f766e'/%3E%3Crect x='16' y='11' width='13' height='10' rx='5' fill='%2314b8a6'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f1f3f6; --border: #e2e6eb;
+    --text: #17202a; --muted: #5b6673; --faint: #8a94a0;
+    --accent: #0f766e; --accent-soft: #e6f4f2; --accent-text: #0b5c56;
+    --ok: #15803d; --ok-soft: #e8f5ec; --warn: #b45309; --warn-soft: #fdf3e6; --bad: #b91c1c; --bad-soft: #fdecec;
+    --shadow: 0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.06);
+    --radius: 12px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e1116; --surface: #161b22; --surface-2: #1d232c; --border: #2a313b;
+      --text: #e6e9ee; --muted: #a2acb8; --faint: #6f7a86;
+      --accent: #2dd4bf; --accent-soft: #10302d; --accent-text: #5eead4;
+      --ok: #4ade80; --ok-soft: #12291b; --warn: #fbbf24; --warn-soft: #2e2410; --bad: #f87171; --bad-soft: #2f1515;
+      --shadow: none;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e1116; --surface: #161b22; --surface-2: #1d232c; --border: #2a313b;
+    --text: #e6e9ee; --muted: #a2acb8; --faint: #6f7a86;
+    --accent: #2dd4bf; --accent-soft: #10302d; --accent-text: #5eead4;
+    --ok: #4ade80; --ok-soft: #12291b; --warn: #fbbf24; --warn-soft: #2e2410; --bad: #f87171; --bad-soft: #2f1515;
+    --shadow: none;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
+  header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand svg { flex: none; }
+  .brand h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
+  .brand p { margin: 0; color: var(--muted); font-size: 13.5px; }
+  .status { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+          background: var(--surface); border: 1px solid var(--border); font-size: 12.5px; color: var(--muted); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; align-items: start; }
+  @media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; }
+  .card + .card { margin-top: 16px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+  textarea { width: 100%; min-height: 84px; resize: vertical; padding: 12px; border-radius: 10px; border: 1px solid var(--border);
+             background: var(--surface-2); color: var(--text); font: inherit; }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .row { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  button.primary { background: var(--accent); color: #fff; border: 0; border-radius: 10px; padding: 10px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+  :root[data-theme="dark"] button.primary { color: #062b28; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) button.primary { color: #062b28; } }
+  button.primary:disabled { opacity: .55; cursor: progress; }
+  .hint { color: var(--faint); font-size: 12.5px; }
+  .examples { display: grid; gap: 8px; margin-top: 4px; }
+  .ex { display: flex; gap: 10px; align-items: baseline; text-align: left; width: 100%; background: var(--surface-2);
+        border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+  .ex:hover { border-color: var(--accent); }
+  .tag { flex: none; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--accent-text);
+         background: var(--accent-soft); padding: 2px 7px; border-radius: 6px; min-width: 92px; text-align: center; }
+  /* pipeline */
+  .pipe { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 520px) { .pipe { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .step { border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: var(--surface-2); min-height: 92px; transition: border-color .2s, background .2s; }
+  .step .n { font-size: 11px; color: var(--faint); font-weight: 600; }
+  .step .t { font-weight: 600; font-size: 14px; margin: 2px 0 4px; }
+  .step .d { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+  .step .ms { font-family: var(--mono); font-size: 11.5px; color: var(--faint); margin-top: 4px; }
+  .step.active { border-color: var(--accent); background: var(--accent-soft); }
+  .step.active .t::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; border-radius: 50%;
+                           background: var(--accent); animation: pulse 1s infinite ease-in-out; vertical-align: middle; }
+  .step.done { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); }
+  .step.fail { border-color: color-mix(in srgb, var(--warn) 60%, var(--border)); background: var(--warn-soft); }
+  .step.skip { opacity: .5; }
+  @keyframes pulse { 0%,100% { opacity: .3; } 50% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .step.active .t::after { animation: none; } }
+  /* answer */
+  .answer { font-size: 15.5px; white-space: pre-wrap; margin: 0; }
+  .answer.empty { color: var(--faint); }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .badge { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+  .feedback { margin-top: 10px; font-size: 13px; color: var(--muted); border-left: 3px solid var(--border); padding-left: 10px; }
+  .error { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--bad-soft); color: var(--bad); font-size: 13.5px; }
+  details.src { border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); margin-top: 8px; }
+  details.src summary { cursor: pointer; padding: 9px 12px; font-size: 13.5px; font-weight: 600; list-style-position: inside; }
+  details.src pre { margin: 0; padding: 0 12px 12px; white-space: pre-wrap; font: 12.5px/1.5 var(--mono); color: var(--muted); max-height: 260px; overflow: auto; }
+  /* stats */
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 760px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .stat .v { font-size: 24px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .stat .v small { font-size: 14px; color: var(--faint); font-weight: 500; }
+  .stat .l { font-size: 12.5px; color: var(--muted); }
+  .arch { margin: 14px 0 0; padding-left: 18px; color: var(--muted); font-size: 13.5px; }
+  .arch b { color: var(--text); font-weight: 600; }
+  footer { margin-top: 20px; color: var(--faint); font-size: 12.5px; text-align: center; }
+  footer a { color: inherit; }
+  .theme { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg width="40" height="40" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="11" width="26" height="10" rx="5" fill="#0f766e"/><rect x="16" y="11" width="13" height="10" rx="5" fill="#14b8a6"/></svg>
+      <div>
+        <h1>DrugDesk</h1>
+        <p>Medicine Q&amp;A agent grounded in FDA drug labels and 215k patient reviews</p>
+      </div>
+    </div>
+    <div class="status" id="status">
+      <span class="pill"><span class="dot"></span>Checking services…</span>
+      <button class="theme" id="theme" type="button" title="Toggle light/dark">◐ Theme</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div>
+      <section class="card">
+        <h2>Ask a question</h2>
+        <form id="form">
+          <label for="q" class="hint">Dosage, side effects, interactions, uses or patient experiences</label>
+          <textarea id="q" maxlength="500" placeholder="e.g. Can I take ibuprofen with warfarin?"></textarea>
+          <div class="row">
+            <button class="primary" id="go" type="submit">Ask DrugDesk</button>
+            <span class="hint" id="hint">Ctrl+Enter to send</span>
+          </div>
+        </form>
+      </section>
+      <section class="card">
+        <h2>Try an example</h2>
+        <div class="examples" id="examples"></div>
+      </section>
+    </div>
+
+    <div>
+      <section class="card">
+        <h2>Agent pipeline (LangGraph, live)</h2>
+        <div class="pipe">
+          <div class="step" id="s-route"><div class="n">1 · fine-tuned model</div><div class="t">Router</div><div class="d">Qwen2.5-0.5B + LoRA picks intent and drugs</div><div class="ms"></div></div>
+          <div class="step" id="s-fetch"><div class="n">2 · MCP server</div><div class="t">Tools</div><div class="d">openFDA labels / patient-review DB</div><div class="ms"></div></div>
+          <div class="step" id="s-answer"><div class="n">3 · LLM</div><div class="t">Answer</div><div class="d">Writes from sources only</div><div class="ms"></div></div>
+          <div class="step" id="s-check"><div class="n">4 · LLM judge</div><div class="t">Validator</div><div class="d">Checks every claim; one retry</div><div class="ms"></div></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Answer</h2>
+        <p class="answer empty" id="answer">Ask a question to see the grounded answer here.</p>
+        <div class="badges" id="badges"></div>
+        <div id="feedback"></div>
+        <div id="error"></div>
+      </section>
+
+      <section class="card">
+        <h2>Sources the agent read</h2>
+        <div id="sources" class="hint">The exact text retrieved through the MCP tools appears here, so every answer can be checked.</div>
+      </section>
+    </div>
+  </div>
+
+  <section class="card" style="margin-top:16px">
+    <h2>What's inside · measured results</h2>
+    <div class="stats">
+      <div class="stat"><div class="v">98.5% <small>vs 19%</small></div><div class="l">Router intent accuracy, LoRA vs zero-shot (400 held-out questions)</div></div>
+      <div class="stat"><div class="v">100%</div><div class="l">Drug-name extraction after fine-tuning</div></div>
+      <div class="stat"><div class="v">0.977</div><div class="l">Faithfulness (DeepEval, 40-question golden set)</div></div>
+      <div class="stat"><div class="v">0.853</div><div class="l">Answer relevancy (DeepEval, LLM-as-a-judge)</div></div>
+    </div>
+    <ul class="arch">
+      <li><b>Fine-tuning:</b> LoRA (PEFT + TRL) on Qwen2.5-0.5B, 3,000 synthetic questions, tested on unseen drugs and phrasings.</li>
+      <li><b>MCP:</b> two tools on an MCP server: live openFDA label sections and a SQLite DB of 215,063 Drugs.com reviews.</li>
+      <li><b>LangGraph:</b> router → tools → answer → validator, with a bounded self-correction retry.</li>
+      <li><b>Deployment:</b> FastAPI + Docker on AWS EC2 and Hugging Face Spaces.</li>
+    </ul>
+  </section>
+
+  <footer>General information only, not medical advice. · <a href="/docs">API docs</a> · <a href="https://github.com/Dhananjayadikane1/drugdesk-agent">Source on GitHub</a></footer>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  // ---------- theme ----------
+  const root = document.documentElement;
+  try { const t = localStorage.getItem("dd-theme"); if (t) root.dataset.theme = t; } catch (e) {}
+  $("theme").onclick = () => {
+    const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    root.dataset.theme = dark ? "light" : "dark";
+    try { localStorage.setItem("dd-theme", root.dataset.theme); } catch (e) {}
+  };
+
+  // ---------- health ----------
+  fetch("/health").then(r => r.json()).then(h => {
+    const box = $("status"), theme = $("theme");
+    box.textContent = "";
+    const pill = (ok, label) => { const p = el("span", "pill"); p.append(el("span", "dot " + (ok ? "ok" : "bad")), label); box.append(p); };
+    pill(h.checks.router_adapter, h.router);
+    pill(h.checks.reviews_db, h.checks.reviews_db ? h.reviews.toLocaleString("en-US") + " reviews" : "Reviews DB missing");
+    pill(h.checks.llm_key, h.checks.llm_key ? "LLM: " + h.llm : "LLM key missing");
+    box.append(theme);
+  }).catch(() => { $("status").firstElementChild.lastChild.textContent = "Server not reachable"; });
+
+  // ---------- examples ----------
+  const EXAMPLES = [
+    ["interactions", "Can I take ibuprofen with warfarin?"],
+    ["dosage", "What is the usual adult dose of metformin?"],
+    ["side effects", "Can lisinopril cause a cough?"],
+    ["reviews", "What do patients say about sertraline?"],
+    ["general", "What is montelukast used for?"],
+    ["no drug", "What should I take for a headache?"],
+  ];
+  for (const [tag, q] of EXAMPLES) {
+    const b = el("button", "ex"); b.type = "button";
+    b.append(el("span", "tag", tag), el("span", null, q));
+    b.onclick = () => { $("q").value = q; ask(); };
+    $("examples").append(b);
+  }
+
+  // ---------- pipeline ----------
+  const STEPS = ["route", "fetch", "answer", "check"];
+  const step = (name) => $("s-" + name);
+  function setStep(name, state, detail, ms) {
+    const s = step(name);
+    s.classList.remove("active", "done", "fail", "skip");
+    if (state) s.classList.add(state);
+    if (detail != null) s.querySelector(".d").textContent = detail;
+    s.querySelector(".ms").textContent = ms != null ? ms.toLocaleString("en-US") + " ms" : "";
+  }
+  const DEFAULT_DETAIL = {};
+  STEPS.forEach(n => DEFAULT_DETAIL[n] = step(n).querySelector(".d").textContent);
+
+  function reset() {
+    STEPS.forEach(n => setStep(n, null, DEFAULT_DETAIL[n], null));
+    $("answer").className = "answer empty"; $("answer").textContent = "Thinking…";
+    $("badges").textContent = ""; $("feedback").textContent = ""; $("error").textContent = "";
+    $("sources").className = "hint"; $("sources").textContent = "Waiting for the tools…";
+  }
+
+  function renderSources(context) {
+    const box = $("sources"); box.className = ""; box.textContent = "";
+    const blocks = (context || "").split(/\n\n(?=\[)/).filter(Boolean);
+    if (!blocks.length) { box.className = "hint"; box.textContent = "No sources were needed for this question."; return; }
+    blocks.forEach((b, i) => {
+      const nl = b.indexOf("\n");
+      const head = (nl > 0 ? b.slice(0, nl) : b).replace(/^\[|\]$/g, "");
+      const d = el("details", "src"); if (i === 0) d.open = true;
+      d.append(el("summary", null, head), el("pre", null, nl > 0 ? b.slice(nl + 1) : ""));
+      box.append(d);
+    });
+  }
+
+  const badge = (text, cls) => $("badges").append(el("span", "badge" + (cls ? " " + cls : ""), text));
+
+  // ---------- ask (streams one event per graph node) ----------
+  let busy = false;
+  async function ask() {
+    const question = $("q").value.trim();
+    if (busy) return;
+    if (question.length < 3) { $("q").focus(); return; }
+    busy = true; $("go").disabled = true; $("go").textContent = "Working…";
+    reset();
+    setStep("route", "active", "Loading model & classifying… (first question after start-up can take ~30 s)");
+    const state = { question }; let last = 0; const t0 = performance.now();
+
+    const handle = (ev) => {
+      if (ev.error) throw new Error(ev.error);
+      if (ev.done) return;
+      const u = ev.update || {}; const dt = ev.ms - last; last = ev.ms;
+      Object.assign(state, u);
+      if (ev.node === "route") {
+        const drugs = (u.drugs || []).join(", ") || "none found";
+        setStep("route", "done", `intent: ${u.intent} · drugs: ${drugs}`, dt);
+        if ((u.drugs || []).length) setStep("fetch", "active", u.intent === "reviews" ? "Querying patient-review DB…" : "Fetching FDA label sections…");
+      } else if (ev.node === "no_drug") {
+        ["fetch", "answer", "check"].forEach(n => setStep(n, "skip", "skipped: no medicine named", null));
+      } else if (ev.node === "fetch") {
+        const n = (u.context || "").split(/\n\n(?=\[)/).filter(Boolean).length;
+        setStep("fetch", "done", `${n} source${n === 1 ? "" : "s"} retrieved`, dt);
+        renderSources(u.context);
+        setStep("answer", "active", "Writing a grounded answer…");
+      } else if (ev.node === "answer") {
+        setStep("answer", "done", `draft ${u.attempts} written`, dt);
+        setStep("check", "active", "Checking claims against sources…");
+      } else if (ev.node === "check") {
+        const retry = !u.supported && state.attempts < 2;
+        setStep("check", u.supported ? "done" : "fail", u.supported ? "all claims supported" : (retry ? "unsupported → retrying" : "still unsupported after retry"), dt);
+        if (retry) setStep("answer", "active", "Rewriting with reviewer feedback…");
+      }
+      if (u.answer) { $("answer").className = "answer"; $("answer").textContent = u.answer; }
+    };
+
+    try {
+      const res = await fetch("/ask/stream", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });
+      if (!res.ok) throw new Error(res.status === 422 ? "Question must be 3–500 characters." : `Server error ${res.status}`);
+      const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line) handle(JSON.parse(line)); }
+      }
+      if (buf.trim()) handle(JSON.parse(buf));
+      // summary badges
+      if (state.intent) badge("intent: " + state.intent);
+      if (state.drugs && state.drugs.length) badge("drugs: " + state.drugs.join(", "));
+      if (state.attempts) badge(state.supported ? "✓ validated" : "⚠ not fully supported", state.supported ? "ok" : "warn");
+      if (state.attempts > 1) badge(`${state.attempts} attempts (self-corrected)`);
+      badge(((performance.now() - t0) / 1000).toFixed(1) + " s total");
+      if (state.attempts && !state.supported && state.feedback) $("feedback").append(el("div", "feedback", "Reviewer note: " + state.feedback));
+      if ($("sources").textContent === "Waiting for the tools…") renderSources("");
+    } catch (err) {
+      STEPS.forEach(n => { if (step(n).classList.contains("active")) setStep(n, "fail", "stopped"); });
+      if ($("answer").textContent === "Thinking…") { $("answer").className = "answer empty"; $("answer").textContent = "No answer."; }
+      $("error").append(el("div", "error", "Something went wrong: " + err.message));
+    } finally {
+      busy = false; $("go").disabled = false; $("go").textContent = "Ask DrugDesk";
+    }
+  }
+
+  $("form").onsubmit = (e) => { e.preventDefault(); ask(); };
+  $("q").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ask(); } });
+  // shareable demo links: /?q=Can+I+take+ibuprofen+with+warfarin%3F runs the question on load
+  const preset = new URLSearchParams(location.search).get("q");
+  if (preset) { $("q").value = preset; ask(); }
+})();
+</script>
+</body>
+</html>

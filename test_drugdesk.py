@@ -78,3 +78,79 @@ def test_label_tool_keeps_focus_drug_beyond_cutoff(monkeypatch):
     _fake_fda(monkeypatch, [{"openfda": {"generic_name": ["WARFARIN SODIUM"]}, "drug_interactions": [long_text]}])
     assert "ibuprofen" not in mcp_server.get_drug_label("warfarin", "interactions")
     assert "ibuprofen" in mcp_server.get_drug_label("warfarin", "interactions", focus="ibuprofen")
+
+
+# ---------- API + UI ----------
+def _fake_pipeline(monkeypatch, supported=True):
+    monkeypatch.setattr(router, "classify", lambda q, adapter=None: {"intent": "interactions", "drugs": ["a", "b"]})
+    monkeypatch.setattr(agent, "call_tools", lambda c: ["[openFDA label: a, section: drug_interactions]\nA text"] * len(c))
+    verdict = '{"supported": %s, "reason": "r"}' % str(supported).lower()
+    monkeypatch.setattr(agent.llm, "chat", lambda p, **kw: verdict if kw.get("json_mode") else "draft answer")
+
+
+def test_ui_page_is_served():
+    from fastapi.testclient import TestClient
+    import api
+    r = TestClient(api.app).get("/")
+    assert r.status_code == 200 and "DrugDesk" in r.text and "/ask/stream" in r.text
+
+
+def test_health_reports_each_check(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    import api
+    monkeypatch.setenv("REVIEWS_DB", str(tmp_path / "none.db"))
+    h = TestClient(api.app).get("/health").json()
+    assert set(h["checks"]) == {"router_adapter", "reviews_db", "llm_key"}
+    assert h["checks"]["reviews_db"] is False and h["status"] == "degraded"
+    assert not (tmp_path / "none.db").exists()  # health check must not create the DB file
+
+
+def test_stream_emits_one_event_per_node(monkeypatch):
+    import json
+    from fastapi.testclient import TestClient
+    import api
+    _fake_pipeline(monkeypatch, supported=False)
+    lines = TestClient(api.app).post("/ask/stream", json={"question": "Can I take a with b?"}).text.strip().splitlines()
+    events = [json.loads(l) for l in lines]
+    assert [e.get("node") for e in events[:-1]] == ["route", "fetch", "answer", "check", "answer", "check"]
+    assert events[-1] == {"done": True}
+    assert all(e["ms"] >= 0 for e in events[:-1])
+
+
+def test_stream_reports_errors_instead_of_hanging(monkeypatch):
+    import json
+    from fastapi.testclient import TestClient
+    import api
+    def boom(q, adapter=None):
+        raise RuntimeError("router down")
+    monkeypatch.setattr(router, "classify", boom)
+    last = json.loads(TestClient(api.app).post("/ask/stream", json={"question": "anything?"}).text.strip().splitlines()[-1])
+    assert "router down" in last["error"]
+
+
+def test_ask_returns_trace_without_context(monkeypatch):
+    from fastapi.testclient import TestClient
+    import api
+    _fake_pipeline(monkeypatch)
+    r = TestClient(api.app).post("/ask", json={"question": "Can I take a with b?"}).json()
+    assert "context" not in r and [t["node"] for t in r["trace"]] == ["route", "fetch", "answer", "check"]
+
+
+def test_router_cannot_invent_drugs(monkeypatch):
+    # real failure seen end-to-end: "headache" -> router returned ["painkiller"]
+    monkeypatch.setattr(router, "classify", lambda q, adapter=None: {"intent": "general", "drugs": ["painkiller"]})
+    out = agent.run("What should I take for a headache?")
+    assert out["drugs"] == [] and "mention the medicine" in out["answer"]
+
+
+def test_validator_survives_groq_json_mode_rejection(monkeypatch):
+    # real failure seen in the UI test: Groq JSON mode -> 400 "Failed to validate JSON"
+    import httpx, openai
+    def chat(p, **kw):
+        if kw.get("json_mode"):
+            raise openai.BadRequestError("Failed to validate JSON", response=httpx.Response(400, request=httpx.Request("POST", "http://x")), body=None)
+        return 'Verdict: {"supported": true, "reason": "fine"}'
+    monkeypatch.setattr(agent.llm, "chat", chat)
+    assert agent.check({"context": "c", "answer": "a"}) == {"supported": True, "feedback": "fine"}
+    monkeypatch.setattr(agent.llm, "chat", lambda p, **kw: "no json at all")
+    assert agent.check({"context": "c", "answer": "a"})["supported"] is False   # fail closed, never crash
