@@ -5,7 +5,8 @@ experience** using live **openFDA drug labels** and **200k+ Drugs.com patient re
 
 ![DrugDesk UI: live LangGraph pipeline, grounded answer and the sources it used](docs/ui-demo.png)
 
-Run it locally: `python api.py` opens the demo UI at http://localhost:8000. Each LangGraph node lights up live
+Run it locally: **double-click `DrugDesk.bat`** (Windows desktop app window) or `python desktop.py`;
+`python api.py` opens the same UI in your browser at http://localhost:8000. Each LangGraph node lights up live
 (router → MCP tools → answer → validator), with the exact sources shown under the answer.
 
 ```

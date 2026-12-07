@@ -16,3 +16,5 @@ trl>=1.0
 datasets>=3.0
 deepeval>=4.0
 pytest>=8.0
+# desktop app window (desktop.py / DrugDesk.bat); optional, falls back to the browser
+pywebview>=5.0
